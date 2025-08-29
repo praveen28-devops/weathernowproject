@@ -20,6 +20,10 @@ interface WeatherData {
   feelsLike: number
   uvIndex: number
   visibility: number
+  coordinates?: {
+    lat: number
+    lon: number
+  }
 }
 
 interface ForecastData {
@@ -75,157 +79,14 @@ export default function Home() {
   const [forecastError, setForecastError] = useState<string | null>(null)
   const [isCelsius, setIsCelsius] = useState(true)
   const [recentSearches, setRecentSearches] = useState<string[]>([])
-  const [popularCities, setPopularCities] = useState<WeatherData[]>([])
-  const [currentLocation, setCurrentLocation] = useState<{lat: number, lon: number} | null>(null)
+  const [currentLocation, setCurrentLocation] = useState<{lat: number, lon: number, city?: string} | null>(null)
 
   useEffect(() => {
     const saved = localStorage.getItem("weather-recent-searches")
     if (saved) {
       setRecentSearches(JSON.parse(saved))
     }
-    // Load popular cities on startup
-    loadPopularCities()
   }, [])
-
-  // Enhanced mock weather data with more cities
-  const mockWeatherData: { [key: string]: WeatherData } = {
-    london: {
-      city: "London",
-      country: "UK",
-      temperature: 18,
-      condition: "partly cloudy",
-      humidity: 65,
-      windSpeed: 12,
-      pressure: 1013,
-      icon: "partly-cloudy",
-      feelsLike: 20,
-      uvIndex: 3,
-      visibility: 10,
-    },
-    "new york": {
-      city: "New York",
-      country: "US",
-      temperature: 22,
-      condition: "sunny",
-      humidity: 45,
-      windSpeed: 8,
-      pressure: 1020,
-      icon: "sunny",
-      feelsLike: 25,
-      uvIndex: 7,
-      visibility: 15,
-    },
-    tokyo: {
-      city: "Tokyo",
-      country: "JP",
-      temperature: 25,
-      condition: "rainy",
-      humidity: 80,
-      windSpeed: 15,
-      pressure: 1008,
-      icon: "rainy",
-      feelsLike: 28,
-      uvIndex: 2,
-      visibility: 5,
-    },
-    paris: {
-      city: "Paris",
-      country: "FR",
-      temperature: 16,
-      condition: "cloudy",
-      humidity: 70,
-      windSpeed: 10,
-      pressure: 1015,
-      icon: "cloudy",
-      feelsLike: 18,
-      uvIndex: 4,
-      visibility: 8,
-    },
-    sydney: {
-      city: "Sydney",
-      country: "AU",
-      temperature: 28,
-      condition: "sunny",
-      humidity: 55,
-      windSpeed: 18,
-      pressure: 1018,
-      icon: "sunny",
-      feelsLike: 31,
-      uvIndex: 9,
-      visibility: 20,
-    },
-    dubai: {
-      city: "Dubai",
-      country: "AE",
-      temperature: 35,
-      condition: "sunny",
-      humidity: 30,
-      windSpeed: 5,
-      pressure: 1010,
-      icon: "sunny",
-      feelsLike: 42,
-      uvIndex: 11,
-      visibility: 25,
-    },
-    mumbai: {
-      city: "Mumbai",
-      country: "IN",
-      temperature: 32,
-      condition: "humid",
-      humidity: 85,
-      windSpeed: 12,
-      pressure: 1005,
-      icon: "cloudy",
-      feelsLike: 38,
-      uvIndex: 8,
-      visibility: 12,
-    },
-    singapore: {
-      city: "Singapore",
-      country: "SG",
-      temperature: 30,
-      condition: "partly cloudy",
-      humidity: 75,
-      windSpeed: 10,
-      pressure: 1012,
-      icon: "partly-cloudy",
-      feelsLike: 35,
-      uvIndex: 10,
-      visibility: 18,
-    },
-    "los angeles": {
-      city: "Los Angeles",
-      country: "US",
-      temperature: 26,
-      condition: "sunny",
-      humidity: 40,
-      windSpeed: 6,
-      pressure: 1016,
-      icon: "sunny",
-      feelsLike: 28,
-      uvIndex: 8,
-      visibility: 22,
-    },
-    berlin: {
-      city: "Berlin",
-      country: "DE",
-      temperature: 14,
-      condition: "cloudy",
-      humidity: 68,
-      windSpeed: 14,
-      pressure: 1011,
-      icon: "cloudy",
-      feelsLike: 16,
-      uvIndex: 3,
-      visibility: 9,
-    }
-  }
-
-  const loadPopularCities = () => {
-    const cities = ["New York", "London", "Tokyo", "Paris", "Sydney", "Dubai"]
-    const cityData = cities.map(city => mockWeatherData[city.toLowerCase()]).filter(Boolean)
-    setPopularCities(cityData)
-  }
 
   const updateRecentSearches = (city: string) => {
     const updated = [city, ...recentSearches.filter((c) => c.toLowerCase() !== city.toLowerCase())].slice(0, 5)
@@ -236,20 +97,41 @@ export default function Home() {
   const getCurrentLocation = () => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
-        (position) => {
+        async (position) => {
           const { latitude, longitude } = position.coords
-          setCurrentLocation({ lat: latitude, lon: longitude })
-          fetchForecastData(latitude, longitude)
+          
+          try {
+            // Get city name from coordinates
+            const reverseGeoResponse = await fetch(`/api/reverse-geocoding?lat=${latitude}&lon=${longitude}`)
+            let cityName = 'Unknown Location'
+            
+            if (reverseGeoResponse.ok) {
+              const locationData = await reverseGeoResponse.json()
+              cityName = `${locationData.city}, ${locationData.country}`
+            }
+            
+            setCurrentLocation({ lat: latitude, lon: longitude, city: cityName })
+            fetchForecastData(latitude, longitude)
+            
+            // Also fetch current weather for this location
+            const weatherResponse = await fetch(`/api/current-weather?lat=${latitude}&lon=${longitude}`)
+            if (weatherResponse.ok) {
+              const weatherData = await weatherResponse.json()
+              setWeatherData(weatherData)
+            }
+          } catch (error) {
+            console.error("Error getting location details:", error)
+            setCurrentLocation({ lat: latitude, lon: longitude, city: 'Unknown Location' })
+            fetchForecastData(latitude, longitude)
+          }
         },
         (error) => {
           console.error("Error getting location:", error)
-          setForecastError("Unable to get your location. Using default location (Berlin).")
-          fetchForecastData(52.52, 13.41) // Default to Berlin
+          setForecastError("Unable to get your location. Please search for a city manually.")
         }
       )
     } else {
-      setForecastError("Geolocation is not supported by this browser. Using default location (Berlin).")
-      fetchForecastData(52.52, 13.41) // Default to Berlin
+      setForecastError("Geolocation is not supported by this browser. Please search for a city manually.")
     }
   }
 
@@ -274,22 +156,42 @@ export default function Home() {
     }
   }
 
-  // In the future, this will use the real API with your key
+  // Fetch weather data using real APIs
   const fetchWeatherData = async (city: string): Promise<WeatherData | null> => {
-    // API key is available for integration
-    const API_KEY = process.env.NEXT_PUBLIC_API_KEY || "f8eff71e64b8198d40753c16ff65aa5a"
-    // const response = await fetch(`https://api.weatherapi.com/v1/current.json?key=${API_KEY}&q=${city}`)
-    
-    const cityKey = city.toLowerCase()
-    return mockWeatherData[cityKey] || null
+    try {
+      // First, get coordinates for the city
+      const geocodeResponse = await fetch(`/api/geocoding?city=${encodeURIComponent(city)}`)
+      
+      if (!geocodeResponse.ok) {
+        throw new Error(`City not found: ${city}`)
+      }
+
+      const geocodeData = await geocodeResponse.json()
+      
+      // Then get current weather for those coordinates
+      const weatherResponse = await fetch(`/api/current-weather?lat=${geocodeData.lat}&lon=${geocodeData.lon}`)
+      
+      if (!weatherResponse.ok) {
+        throw new Error(`Weather data not available for ${city}`)
+      }
+
+      const weatherData = await weatherResponse.json()
+      
+      // Also fetch forecast data for the location
+      fetchForecastData(geocodeData.lat, geocodeData.lon)
+      
+      return weatherData
+    } catch (error) {
+      console.error('Error fetching weather data:', error)
+      return null
+    }
   }
 
   const handleSearch = async (city: string) => {
     setIsLoading(true)
     setError(null)
 
-    // Simulate API call delay
-    setTimeout(async () => {
+    try {
       const data = await fetchWeatherData(city)
 
       if (data) {
@@ -297,12 +199,16 @@ export default function Home() {
         setError(null)
         updateRecentSearches(data.city)
       } else {
-        setError(`Weather data not found for "${city}". Try: ${Object.keys(mockWeatherData).map(k => mockWeatherData[k].city).join(', ')}.`)
+        setError(`Weather data not found for "${city}". Please check the city name and try again.`)
         setWeatherData(null)
       }
-
+    } catch (error) {
+      console.error('Search error:', error)
+      setError(`Failed to fetch weather data for "${city}". Please try again.`)
+      setWeatherData(null)
+    } finally {
       setIsLoading(false)
-    }, 1000)
+    }
   }
 
   const handleRetry = () => {
@@ -355,35 +261,13 @@ export default function Home() {
               <MapPin className="h-4 w-4" />
               {isForecastLoading ? 'Getting Location...' : 'Get My Location Forecast'}
             </Button>
+            {currentLocation?.city && (
+              <p className="text-sm text-muted-foreground mt-2">
+                Current location: {currentLocation.city}
+              </p>
+            )}
           </div>
         </header>
-
-        {/* Popular Cities Grid */}
-        {!weatherData && !isLoading && (
-          <div className="mb-12 fade-in">
-            <h2 className="text-2xl font-semibold text-center mb-6">Popular Cities</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {popularCities.map((city) => (
-                <div
-                  key={city.city}
-                  onClick={() => handleSearch(city.city)}
-                  className="bg-card/50 backdrop-blur-sm border rounded-lg p-4 cursor-pointer hover:bg-card/70 transition-all duration-200 hover:scale-105"
-                >
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <h3 className="font-semibold text-lg">{city.city}</h3>
-                      <p className="text-sm text-muted-foreground">{city.country}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-2xl font-bold">{city.temperature}°C</p>
-                      <p className="text-sm capitalize text-muted-foreground">{city.condition}</p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
 
         <div className="max-w-2xl mx-auto">
           {/* Search Section */}
@@ -417,9 +301,7 @@ export default function Home() {
 
         {/* Footer */}
         <footer className="text-center mt-12 text-sm text-muted-foreground fade-in">
-          <p>Perfect for outdoor enthusiasts who need reliable weather data</p>
-          <p className="mt-2 text-xs">API Key configured: {(process.env.NEXT_PUBLIC_API_KEY || "f8eff71e64b8198d40753c16ff65aa5a") ? '✅' : '❌'}</p>
-          <p className="mt-1 text-xs">Open-Meteo API integrated for comprehensive 7-day forecasts</p>
+          <p>Weather data powered by OpenWeatherMap and Open-Meteo APIs</p>
         </footer>
       </div>
     </div>
