@@ -1,6 +1,7 @@
 {
-  "name": "my-v0-project",
+  "name": "weathernow",
   "version": "0.1.0",
+  "description": "Real-time weather information and 7-day forecasts for cities around the world",
   "private": true,
   "scripts": {
     "build": "next build",

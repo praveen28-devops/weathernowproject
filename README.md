@@ -1,30 +1,56 @@
-# Weather application build
+🌤 Weather Now
 
-*Automatically synced with your [v0.app](https://v0.app) deployments*
+Weather Now is a simple web application that allows users to check the current weather conditions for any city using the Open-Meteo API.
 
-[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?style=for-the-badge&logo=vercel)](https://vercel.com/praveens-projects-fe99eab9/v0-weather-application-build)
-[![Built with v0](https://img.shields.io/badge/Built%20with-v0.app-black?style=for-the-badge)](https://v0.app/chat/projects/9xvTe0f9Awm)
+This project was built as part of a take-home coding challenge to demonstrate skills in React, Tailwind CSS, API data fetching, and state management.
 
-## Overview
+📌 Features
 
-This repository will stay in sync with your deployed chats on [v0.app](https://v0.app).
-Any changes you make to your deployed app will be automatically pushed to this repository from [v0.app](https://v0.app).
+🌍 Search weather conditions by city name
 
-## Deployment
+🌡 Displays temperature, weather description, wind speed, and humidity
 
-Your project is live at:
+📱 Fully responsive design (mobile & desktop)
 
-**[https://vercel.com/praveens-projects-fe99eab9/v0-weather-application-build](https://vercel.com/praveens-projects-fe99eab9/v0-weather-application-build)**
+⚠️ Error handling for invalid city names or network issues
 
-## Build your app
+🎨 Clean, user-friendly UI with Tailwind CSS
 
-Continue building your app on:
+🛠 Tech Stack
 
-**[https://v0.app/chat/projects/9xvTe0f9Awm](https://v0.app/chat/projects/9xvTe0f9Awm)**
+Framework: React
 
-## How It Works
+Styling: Tailwind CSS
 
-1. Create and modify your project using [v0.app](https://v0.app)
-2. Deploy your chats from the v0 interface
-3. Changes are automatically pushed to this repository
-4. Vercel deploys the latest version from this repository
+API: Open-Meteo API
+
+State Management: React’s built-in state (useState, useEffect)
+
+Deployment: CodeSandbox / StackBlitz
+
+🚀 Getting Started
+1️⃣ Clone the Repository
+git clone https://github.com/your-username/weather-now.git
+cd weather-now
+
+2️⃣ Install Dependencies
+npm install
+
+3️⃣ Start Development Server
+npm run dev
+
+4️⃣ Open in Browser
+
+Visit:
+
+http://localhost:3000
+
+🔑 API Usage
+
+This project uses Open-Meteo API which does not require authentication.
+Example endpoint:
+
+https://api.open-meteo.com/v1/forecast?latitude=35&longitude=139&current_weather=true
+
+
+The application converts the city name into coordinates using Geocoding API (Open-Meteo provides free geocoding).
